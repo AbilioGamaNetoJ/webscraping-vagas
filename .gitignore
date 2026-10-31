@@ -4,6 +4,13 @@ venv/
 env/
 .env/
 
+# Segredos / variáveis de ambiente
+# (as regras "env/" e ".env/" acima têm barra e só pegam DIRETÓRIO de virtualenv;
+#  um ARQUIVO .env com chave de API passaria batido sem as linhas abaixo)
+.env
+.env.*
+!.env.example
+
 # Python cache
 __pycache__/
 *.py[cod]
@@ -12,6 +19,12 @@ __pycache__/
 # Data files (scraped results)
 *.csv
 *.json
+
+# Perfis de navegador persistentes do aplicar.py (guardam sessão/login logado)
+.sessoes/
+
+# Textos de candidatura gerados pela IA (contêm dados pessoais)
+cartas/
 
 # OS files
 .DS_Store

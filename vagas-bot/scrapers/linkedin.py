@@ -4,35 +4,30 @@ import requests
 from bs4 import BeautifulSoup
 from utils.headers import get_headers
 from utils.delays import delay_humano, exponential_backoff
+from utils.modalidade import detectar_modalidade as detectar_modalidade_por_texto
 
 MAX_TENTATIVAS = 3
 
-# Busca genérica para capturar todas as variações de vaga
+# Busca por termos que cobrem as variações de vaga do perfil (full stack, front-end, back-end)
 KEYWORDS = [
-    "designer",
+    "desenvolvedor full stack",
+    "desenvolvedor frontend",
+    "desenvolvedor backend",
 ]
 
 def detectar_modalidade(card):
-    """Detecta se a vaga é Presencial, Híbrida ou Remota."""
+    """Detecta a modalidade priorizando o badge do LinkedIn, que é mais confiável
+    que o texto do card; sem badge, cai na detecção por texto compartilhada."""
     badge = card.find("span", class_="result-benefits__text")
     if not badge:
         badge = card.find("span", class_="job-search-card__workplace-type")
     if badge:
         badge_text = badge.get_text(strip=True).lower()
-        if "remoto" in badge_text or "remote" in badge_text:
-            return "Remota"
-        elif "híbrido" in badge_text or "hybrid" in badge_text:
-            return "Híbrida"
-        elif "presencial" in badge_text or "on-site" in badge_text:
+        if "presencial" in badge_text or "on-site" in badge_text:
             return "Presencial"
+        return detectar_modalidade_por_texto(badge_text)
 
-    texto = card.get_text(separator=" ").lower()
-    if "remoto" in texto or "remote" in texto or "home office" in texto:
-        return "Remota"
-    elif "híbrido" in texto or "hybrid" in texto or "hibrido" in texto:
-        return "Híbrida"
-
-    return "Presencial"
+    return detectar_modalidade_por_texto(card.get_text(separator=" "))
 
 def buscar_vagas_linkedin(keyword, location, max_pages=2):
     """Busca vagas de uma keyword específica no LinkedIn."""
@@ -91,7 +86,7 @@ def buscar_vagas_linkedin(keyword, location, max_pages=2):
 
     return jobs
 
-def scrape_linkedin(location="São José, Santa Catarina, Brazil", max_pages=2):
+def scrape_linkedin(location="Florianópolis, Santa Catarina, Brazil", max_pages=2):
     """Busca vagas no LinkedIn usando múltiplas palavras-chave."""
     todas_vagas = []
     links_vistos = set()
