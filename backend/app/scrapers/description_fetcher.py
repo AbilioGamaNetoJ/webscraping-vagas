@@ -1,0 +1,133 @@
+"""On-demand full job description extractor with graceful fallback."""
+from __future__ import annotations
+
+import re
+
+import requests
+from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright
+from playwright_stealth import Stealth
+
+from app.scrapers.utils.headers import get_headers
+
+BLOCK_MARKERS = (
+    "just a moment",
+    "um momento",
+    "somente humanos",
+    "access denied",
+    "solicitação bloqueada",
+    "bloqueou você",
+    "fazer login",
+    "entrar na sua conta",
+)
+
+
+def _clean_text(text: str) -> str:
+    lines = [re.sub(r"\s+", " ", ln).strip() for ln in text.splitlines()]
+    cleaned = [ln for ln in lines if ln]
+    return "\n".join(cleaned)[:16000]
+
+
+def _fetch_linkedin_description(url: str) -> tuple[bool, str, str]:
+    """Use LinkedIn's public guest jobPosting endpoint when job ID is in URL."""
+    match = re.search(r"(?:/view/[^/?#]*-|currentJobId=|/jobs/view/)(\d+)", url)
+    if not match:
+        match = re.search(r"(\d{8,12})", url)
+
+    target_url = (
+        f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{match.group(1)}"
+        if match
+        else url
+    )
+
+    try:
+        resp = requests.get(target_url, headers=get_headers(), timeout=15)
+        if resp.status_code != 200:
+            return False, "", f"LinkedIn retornou HTTP {resp.status_code}."
+        soup = BeautifulSoup(resp.text, "html.parser")
+        desc = (
+            soup.find("div", class_="show-more-less-html__markup")
+            or soup.find("div", class_="description__text")
+            or soup.find("section", class_="description")
+        )
+        if not desc:
+            return False, "", "Não foi possível localizar o bloco de descrição no LinkedIn."
+        text = _clean_text(desc.get_text(separator="\n"))
+        if len(text) < 60:
+            return False, "", "Descrição extraída do LinkedIn veio curta ou vazia."
+        return True, text, "Descrição extraída via LinkedIn."
+    except Exception as exc:
+        return False, "", f"Erro ao consultar LinkedIn: {exc}"
+
+
+def _fetch_with_playwright(url: str, source: str) -> tuple[bool, str, str]:
+    selectors = {
+        "Vagas.com.br": [
+            "div.job-description__text",
+            "div.texto",
+            "section.job-description",
+            "main",
+        ],
+        "Catho": [
+            "div[class*='JobDescription']",
+            "section[class*='description']",
+            "article",
+            "main",
+        ],
+        "Indeed": [
+            "div#jobDescriptionText",
+            "div.jobsearch-JobComponent-description",
+            "main",
+        ],
+        "Glassdoor": [
+            "div[class*='JobDetails_jobDescription']",
+            "div.desc",
+            "main",
+        ],
+    }
+
+    try:
+        with Stealth().use_sync(sync_playwright()) as p:
+            browser = p.chromium.launch(headless=True)
+            context = browser.new_context(
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+                locale="pt-BR",
+            )
+            page = context.new_page()
+            page.goto(url, wait_until="domcontentloaded", timeout=22000)
+            page.wait_for_timeout(3000)
+
+            title_low = page.title().lower()
+            body_text = page.inner_text("body")
+            if any(m in title_low for m in BLOCK_MARKERS) or any(m in body_text.lower()[:800] for m in BLOCK_MARKERS[:6]):
+                browser.close()
+                return (
+                    False,
+                    "",
+                    "O portal bloqueou a leitura automática (Cloudflare/login). Cole a descrição manualmente abaixo.",
+                )
+
+            for sel in selectors.get(source, ["main", "article", "body"]):
+                el = page.query_selector(sel)
+                if el:
+                    txt = _clean_text(el.inner_text())
+                    if len(txt) >= 120:
+                        browser.close()
+                        return True, txt, f"Descrição extraída automaticamente de {source}."
+
+            txt = _clean_text(body_text)
+            browser.close()
+            if len(txt) >= 120:
+                return True, txt, f"Texto principal extraído de {source}."
+            return False, "", "Página carregada sem descrição legível. Cole manualmente abaixo."
+    except Exception as exc:
+        return False, "", f"Não foi possível extrair automaticamente ({exc}). Cole a descrição manualmente."
+
+
+def fetch_job_description(url: str, source: str = "") -> tuple[bool, str, str]:
+    """Return (success, extracted_text, message)."""
+    if not url or not url.startswith("http"):
+        return False, "", "Vaga sem link válido. Cole a descrição manualmente."
+    if source == "LinkedIn" or "linkedin.com" in url.lower():
+        return _fetch_linkedin_description(url)
+    return _fetch_with_playwright(url, source)

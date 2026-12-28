@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/session-start.mjs",
+            "timeout": 10,
+            "statusMessage": "Carregando memória do projeto (.specs/project/STATE.md)..."
+          }
+        ]
+      }
+    ]
+  }
+}

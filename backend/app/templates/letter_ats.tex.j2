@@ -1,0 +1,56 @@
+% Clean Editorial LaTeX Letter (Cover Letter & Recommendation Letter)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cmap}
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+
+\usepackage[top=22mm, bottom=22mm, left=22mm, right=22mm]{geometry}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{ink}{HTML}{141413}
+\definecolor{muted}{HTML}{55534E}
+\definecolor{rulecolor}{HTML}{C8C3B8}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{9pt}
+
+\begin{document}
+\color{ink}
+
+{\fontsize{15}{18}\selectfont\bfseries \VAR{header_name | tex}}\par
+\vspace{-6pt}
+\BLOCK{if header_contact}
+{\fontsize{9.5}{12}\selectfont\color{muted} \VAR{header_contact | tex}}\par
+\BLOCK{endif}
+\vspace{-4pt}
+{\color{rulecolor}\hrule height 0.6pt}
+\vspace{8pt}
+
+{\fontsize{9}{11}\selectfont\color{muted}\MakeUppercase{\VAR{doc_label | tex}} \textperiodcentered{} \VAR{job_title | tex} — \VAR{company | tex}}\par
+{\fontsize{12}{15}\selectfont\bfseries \VAR{letter.title | tex}}\par
+\vspace{4pt}
+
+{\fontsize{10.5}{14.5}\selectfont \VAR{letter.salutation | tex}}\par
+
+\BLOCK{for para in letter.paragraphs}
+{\fontsize{10.5}{14.5}\selectfont \VAR{para | tex}}\par
+\BLOCK{endfor}
+
+\vspace{6pt}
+{\fontsize{10.5}{14.5}\selectfont \VAR{letter.closing | tex}}\par
+\vspace{10pt}
+{\fontsize{10.5}{13.5}\selectfont\bfseries \VAR{letter.signature_name | tex}}\par
+\BLOCK{if letter.signature_subtitle}
+\vspace{-7pt}
+{\fontsize{9.5}{12}\selectfont\color{muted} \VAR{letter.signature_subtitle | tex}}\par
+\BLOCK{endif}
+
+\end{document}

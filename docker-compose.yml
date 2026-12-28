@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vagas-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vagas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vagas_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-vagas_hub}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vagas} -d ${POSTGRES_DB:-vagas_hub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  latex-compiler:
+    build:
+      context: ./latex-service
+      dockerfile: Dockerfile
+    container_name: vagas-latex-compiler
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${LATEX_PORT:-8085}:8085"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8085/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

@@ -5,31 +5,51 @@ env/
 .env/
 
 # Segredos / variáveis de ambiente
-# (as regras "env/" e ".env/" acima têm barra e só pegam DIRETÓRIO de virtualenv;
-#  um ARQUIVO .env com chave de API passaria batido sem as linhas abaixo)
 .env
 .env.*
 !.env.example
 
-# Python cache
+# Python cache & tests
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
+.ruff_cache/
 
-# Data files (scraped results)
+# Frontend build & deps
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Claude Code worktrees
+.claude/worktrees/
+
+# Storage local (uploads, PDFs gerados, seeds locais)
+data/
+
+# Documentos pessoais soltos na raiz (mantidos fora do Git)
+curriculo_*.pdf
+curriculo_*.docx
+curriculo_*.md
+resume_*.pdf
+resume_*.md
+
+# Data files legados
 *.csv
 *.json
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig*.json
+!frontend/components.json
+!.claude/settings.json
+!.agent/mcp_config.json
 
-# Perfis de navegador persistentes do aplicar.py (guardam sessão/login logado)
+# Perfis de navegador e cartas legadas
 .sessoes/
-
-# Textos de candidatura gerados pela IA (contêm dados pessoais)
 cartas/
 
-# OS files
+# OS & IDEs
 .DS_Store
 Thumbs.db
-
-# IDEs
 .vscode/
 .idea/

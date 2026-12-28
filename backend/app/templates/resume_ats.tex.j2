@@ -1,0 +1,155 @@
+% ATS-Optimized Single-Column LaTeX Resume
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cmap}
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\usepackage[scaled=0.94]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+
+\usepackage[top=10mm, bottom=10mm, left=12.5mm, right=12.5mm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{ink}{HTML}{141413}
+\definecolor{muted}{HTML}{4A4A48}
+\definecolor{rulecolor}{HTML}{B8B5AD}
+\definecolor{linkcolor}{HTML}{114B5F}
+
+\hypersetup{
+  colorlinks=true,
+  urlcolor=linkcolor,
+  linkcolor=linkcolor
+}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\raggedright
+
+\newcommand{\resumeSection}[1]{%
+  \vspace{7pt}%
+  {\fontsize{10}{12}\selectfont\bfseries\color{ink}#1}\par%
+  \vspace{1.5pt}%
+  {\color{rulecolor}\hrule height 0.5pt}%
+  \vspace{3.5pt}%
+}
+
+\setlist[itemize]{
+  leftmargin=12pt,
+  itemsep=1.2pt,
+  parsep=0pt,
+  topsep=1.5pt,
+  partopsep=0pt
+}
+
+\begin{document}
+\color{ink}
+
+% ---------- HEADER ----------
+{\fontsize{16.5}{19}\selectfont\bfseries \VAR{r.full_name | tex}}\par
+\vspace{2pt}
+{\fontsize{8.8}{11}\selectfont\color{muted}
+\VAR{r.contact.location | tex} \textperiodcentered{} \VAR{r.contact.phone | tex} \textperiodcentered{} \href{mailto:\VAR{r.contact.email | texurl}}{\VAR{r.contact.email | tex}}
+}\par
+\vspace{1pt}
+{\fontsize{8.8}{11}\selectfont\color{muted}
+\BLOCK{if r.contact.linkedin_url}LinkedIn: \href{\VAR{r.contact.linkedin_url | texurl}}{\VAR{(r.contact.linkedin_label or r.contact.linkedin_url) | tex}}\BLOCK{endif}
+\BLOCK{if r.contact.github_url} \textperiodcentered{} GitHub: \href{\VAR{r.contact.github_url | texurl}}{\VAR{(r.contact.github_label or r.contact.github_url) | tex}}\BLOCK{endif}
+\BLOCK{if r.contact.portfolio_url} \textperiodcentered{} \VAR{labels.portfolio | tex}: \href{\VAR{r.contact.portfolio_url | texurl}}{\VAR{(r.contact.portfolio_label or r.contact.portfolio_url) | tex}}\BLOCK{endif}
+}\par
+\vspace{2.5pt}
+{\fontsize{9.6}{11.5}\selectfont\bfseries \VAR{r.headline | tex}}\par
+
+% ---------- SUMMARY ----------
+\BLOCK{if r.summary}
+\resumeSection{\VAR{labels.summary | tex}}
+{\fontsize{9.1}{11.5}\selectfont \VAR{r.summary | tex}}\par
+\BLOCK{endif}
+
+% ---------- EXPERIENCE ----------
+\BLOCK{if r.experiences}
+\resumeSection{\VAR{labels.experience | tex}}
+\BLOCK{for exp in r.experiences}
+{\fontsize{9.3}{11.2}\selectfont\bfseries \VAR{exp.role | tex} \textbar{} \VAR{exp.company | tex}}\par
+{\fontsize{8.6}{10.5}\selectfont\itshape\color{muted} \VAR{exp.location | tex} \textperiodcentered{} \VAR{exp.period | tex}}\par
+\BLOCK{if exp.bullets}
+\begin{itemize}
+\BLOCK{for b in exp.bullets}
+  \item {\fontsize{9.0}{11.2}\selectfont \VAR{b | tex}}
+\BLOCK{endfor}
+\end{itemize}
+\BLOCK{endif}
+\vspace{2.5pt}
+\BLOCK{endfor}
+\BLOCK{endif}
+
+% ---------- PRODUCTION PROJECTS ----------
+\BLOCK{if r.production_projects}
+\resumeSection{\VAR{labels.production_projects | tex}}
+\BLOCK{for proj in r.production_projects}
+{\fontsize{9.2}{11.2}\selectfont\bfseries \VAR{proj.name | tex}}\BLOCK{if proj.url} {\fontsize{8.8}{11}\selectfont \textperiodcentered{} \href{\VAR{proj.url | texurl}}{\VAR{(proj.url_label or proj.url) | tex}}}\BLOCK{endif}\par
+\BLOCK{if proj.description}
+{\fontsize{9.0}{11.2}\selectfont \VAR{proj.description | tex}}\par
+\BLOCK{endif}
+\BLOCK{if proj.bullets}
+\begin{itemize}
+\BLOCK{for b in proj.bullets}
+  \item {\fontsize{9.0}{11.2}\selectfont \VAR{b | tex}}
+\BLOCK{endfor}
+\end{itemize}
+\BLOCK{endif}
+\vspace{2pt}
+\BLOCK{endfor}
+\BLOCK{endif}
+
+% ---------- TECHNICAL PROJECTS ----------
+\BLOCK{if r.technical_projects}
+\resumeSection{\VAR{labels.technical_projects | tex}}
+\BLOCK{for proj in r.technical_projects}
+{\fontsize{9.2}{11.2}\selectfont\bfseries \VAR{proj.name | tex}}\BLOCK{if proj.url} {\fontsize{8.8}{11}\selectfont \textperiodcentered{} \href{\VAR{proj.url | texurl}}{\VAR{(proj.url_label or 'demo') | tex}}}\BLOCK{endif}\BLOCK{if proj.repo_url} {\fontsize{8.8}{11}\selectfont \textperiodcentered{} \href{\VAR{proj.repo_url | texurl}}{\VAR{(proj.repo_label or 'Repositório') | tex}}}\BLOCK{endif}\par
+\BLOCK{if proj.subtitle}
+{\fontsize{8.6}{10.5}\selectfont\itshape\color{muted} \VAR{proj.subtitle | tex}}\par
+\BLOCK{endif}
+\BLOCK{if proj.description}
+{\fontsize{9.0}{11.2}\selectfont \VAR{proj.description | tex}}\par
+\BLOCK{endif}
+\BLOCK{if proj.bullets}
+\begin{itemize}
+\BLOCK{for b in proj.bullets}
+  \item {\fontsize{9.0}{11.2}\selectfont \VAR{b | tex}}
+\BLOCK{endfor}
+\end{itemize}
+\BLOCK{endif}
+\vspace{2pt}
+\BLOCK{endfor}
+\BLOCK{endif}
+
+% ---------- EDUCATION ----------
+\BLOCK{if r.education}
+\resumeSection{\VAR{labels.education | tex}}
+\BLOCK{for edu in r.education}
+{\fontsize{9.0}{11.2}\selectfont\bfseries \VAR{edu.degree | tex}} {\fontsize{9.0}{11.2}\selectfont \textbar{} \VAR{edu.institution | tex} \textperiodcentered{} \VAR{edu.period | tex}}\par
+\BLOCK{endfor}
+\BLOCK{endif}
+
+% ---------- SKILLS ----------
+\BLOCK{if r.skill_groups}
+\resumeSection{\VAR{labels.skills | tex}}
+\BLOCK{for grp in r.skill_groups}
+{\fontsize{9.0}{11.2}\selectfont\bfseries \VAR{grp.category | tex}:} {\fontsize{9.0}{11.2}\selectfont \VAR{(grp.items | join(' · ')) | tex}}\par
+\BLOCK{endfor}
+\BLOCK{endif}
+
+% ---------- LANGUAGES ----------
+\BLOCK{if r.languages_line}
+\resumeSection{\VAR{labels.languages | tex}}
+{\fontsize{9.0}{11.2}\selectfont \VAR{r.languages_line | tex}}\par
+\BLOCK{endif}
+
+\end{document}
