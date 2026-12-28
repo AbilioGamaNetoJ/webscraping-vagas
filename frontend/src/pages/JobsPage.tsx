@@ -165,6 +165,7 @@ export function JobsPage({
           >
             <option value="">Todas as fontes</option>
             <option value="LinkedIn">LinkedIn</option>
+            <option value="Sólides">Sólides</option>
             <option value="Vagas.com.br">Vagas.com.br</option>
             <option value="Catho">Catho</option>
             <option value="Indeed">Indeed</option>

@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 from playwright_stealth import Stealth
 
+from app.scrapers.solides import extract_rsc_text
 from app.scrapers.utils.headers import get_headers
 
 BLOCK_MARKERS = (
@@ -133,10 +134,47 @@ def _fetch_with_playwright(url: str, source: str) -> tuple[bool, str, str]:
         return False, "", f"Não foi possível extrair automaticamente ({exc}). Cole a descrição manualmente."
 
 
+def _fetch_solides_description(url: str) -> tuple[bool, str, str]:
+    """Extract full job description directly from Sólides SSR payload (no browser needed)."""
+    import json
+
+    try:
+        resp = requests.get(url, headers=get_headers(), timeout=15)
+        if resp.status_code != 200:
+            return False, "", f"Sólides retornou HTTP {resp.status_code}."
+
+        rsc = extract_rsc_text(resp.text)
+        marker = '"description":"'
+        idx = rsc.find(marker)
+        while idx != -1:
+            try:
+                raw_desc, _ = json.JSONDecoder().raw_decode(rsc[idx + len('"description":') :])
+                if isinstance(raw_desc, str) and not raw_desc.startswith("$") and len(raw_desc) >= 60:
+                    soup = BeautifulSoup(raw_desc, "html.parser")
+                    text = _clean_text(soup.get_text(separator="\n"))
+                    if len(text) >= 60:
+                        return True, text, "Descrição extraída automaticamente da Sólides."
+            except Exception:
+                pass
+            idx = rsc.find(marker, idx + len(marker))
+
+        soup = BeautifulSoup(resp.text, "html.parser")
+        main = soup.find("main") or soup.find("article")
+        if main:
+            text = _clean_text(main.get_text(separator="\n"))
+            if len(text) >= 120:
+                return True, text, "Descrição extraída automaticamente da Sólides."
+        return False, "", "Não foi possível localizar a descrição na página da Sólides."
+    except Exception as exc:
+        return False, "", f"Erro ao consultar Sólides: {exc}"
+
+
 def fetch_job_description(url: str, source: str = "") -> tuple[bool, str, str]:
     """Return (success, extracted_text, message)."""
     if not url or not url.startswith("http"):
         return False, "", "Vaga sem link válido. Cole a descrição manualmente."
     if source == "LinkedIn" or "linkedin.com" in url.lower():
         return _fetch_linkedin_description(url)
+    if source == "Sólides" or "solides.com.br" in url.lower():
+        return _fetch_solides_description(url)
     return _fetch_with_playwright(url, source)

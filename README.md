@@ -35,7 +35,7 @@ Acesse **`http://localhost:5173`** no navegador.
 ## Funcionalidades principais
 
 1. **Web Scraping com Filtros Pré-Coleta & Tempo Real (SSE):**
-   - Escolha quais portais rodar (`LinkedIn`, `Vagas.com.br`, `Catho`, `Indeed`, `Glassdoor`), palavras-chave, cidade, páginas, níveis, modalidades e termos incluídos/excluídos.
+   - Escolha quais portais rodar (`LinkedIn`, `Sólides`, `Vagas.com.br`, `Catho`, `Indeed`, `Glassdoor`), palavras-chave, cidade, páginas, níveis, modalidades e termos incluídos/excluídos.
    - Salve e reutilize **presets de filtros** e acompanhe o progresso ao vivo no console com opção de cancelamento.
    - Sem geração de Excel/CSV: todas as vagas deduplicadas vão direto para o **PostgreSQL** e aparecem na tabela filtrável por colunas.
 2. **Base de Conhecimento Editável + Seleção Inteligente por Vaga:**

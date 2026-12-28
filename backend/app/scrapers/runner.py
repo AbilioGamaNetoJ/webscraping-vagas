@@ -18,6 +18,7 @@ from app.scrapers.filters import apply_filters, build_dedup_key
 from app.scrapers.glassdoor import scrape_glassdoor
 from app.scrapers.indeed import scrape_indeed
 from app.scrapers.linkedin import scrape_linkedin
+from app.scrapers.solides import scrape_solides
 from app.scrapers.vagas_com_br import scrape_vagas_com_br
 
 
@@ -160,6 +161,13 @@ class ScrapeManager:
                 cancel_event=state.cancel_event,
             ),
             "Indeed": lambda: scrape_indeed(
+                keywords=filters.keywords,
+                location=filters.location,
+                max_pages=filters.max_pages,
+                on_log=on_log,
+                cancel_event=state.cancel_event,
+            ),
+            "Sólides": lambda: scrape_solides(
                 keywords=filters.keywords,
                 location=filters.location,
                 max_pages=filters.max_pages,

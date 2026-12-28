@@ -16,7 +16,7 @@ import {
   cn,
 } from "@/components/ui/primitives";
 
-const ALL_SOURCES: SourceName[] = ["LinkedIn", "Vagas.com.br", "Catho", "Indeed", "Glassdoor"];
+const ALL_SOURCES: SourceName[] = ["LinkedIn", "Sólides", "Vagas.com.br", "Catho", "Indeed", "Glassdoor"];
 const ALL_LEVELS = ["Júnior", "Pleno", "Não especificado", "Sênior", "Estágio/Trainee"];
 const ALL_MODALITIES = ["Remota", "Híbrida", "Presencial"];
 

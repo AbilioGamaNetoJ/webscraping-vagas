@@ -10,14 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field
 JobStatus = Literal["nova", "salva", "candidatada", "entrevista", "descartada"]
 LetterType = Literal["cover_letter", "recommendation_letter"]
 LanguageOption = Literal["auto", "pt-BR", "en"]
-SourceName = Literal["LinkedIn", "Vagas.com.br", "Glassdoor", "Catho", "Indeed"]
+SourceName = Literal["LinkedIn", "Vagas.com.br", "Glassdoor", "Catho", "Indeed", "Sólides"]
 
 
 # ---------- Scraping & Filters ----------
 
 class ScrapeFilters(BaseModel):
     sources: list[SourceName] = Field(
-        default_factory=lambda: ["LinkedIn", "Vagas.com.br", "Catho", "Indeed"]
+        default_factory=lambda: ["LinkedIn", "Sólides", "Vagas.com.br", "Catho", "Indeed"]
     )
     keywords: list[str] = Field(
         default_factory=lambda: [

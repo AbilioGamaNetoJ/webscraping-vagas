@@ -1,7 +1,7 @@
 export type JobStatus = "nova" | "salva" | "candidatada" | "entrevista" | "descartada";
 export type LetterType = "cover_letter" | "recommendation_letter";
 export type LanguageOption = "auto" | "pt-BR" | "en";
-export type SourceName = "LinkedIn" | "Vagas.com.br" | "Glassdoor" | "Catho" | "Indeed";
+export type SourceName = "LinkedIn" | "Vagas.com.br" | "Glassdoor" | "Catho" | "Indeed" | "Sólides";
 
 export interface ScrapeFilters {
   sources: SourceName[];
