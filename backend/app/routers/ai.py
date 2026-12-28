@@ -36,7 +36,7 @@ def update_ai_settings(payload: AISettingsPayload, db: Session = Depends(get_db)
 @router.post("/test")
 async def test_ai_provider(payload: AITestRequest, db: Session = Depends(get_db)):
     try:
-        provider, resolved_model = resolve_provider(db, payload.provider, payload.model)
+        provider, resolved_model, resolved_effort = resolve_provider(db, payload.provider, payload.model)
         result, used_model = await provider.generate_json(
             system_prompt="Responda apenas no JSON solicitado.",
             user_prompt='Retorne {"ok": true, "message": "Conexão validada com sucesso."}',
@@ -50,6 +50,7 @@ async def test_ai_provider(payload: AITestRequest, db: Session = Depends(get_db)
                 "additionalProperties": False,
             },
             model=resolved_model,
+            effort=resolved_effort,
         )
         return {"ok": True, "provider": provider.provider_id, "model": used_model, "result": result}
     except AIProviderError as exc:

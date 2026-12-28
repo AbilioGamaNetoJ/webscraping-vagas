@@ -175,7 +175,9 @@ export interface AIProviderStatus {
 export interface AISettings {
   default_provider: string;
   default_claude_model: string;
+  default_claude_effort: string;
   default_codex_model: string;
+  default_codex_effort: string;
 }
 
 export interface SystemAIStatus {

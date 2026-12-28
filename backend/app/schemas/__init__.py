@@ -365,8 +365,10 @@ class AIProviderStatus(BaseModel):
 
 class AISettingsPayload(BaseModel):
     default_provider: str = "claude_cli"
-    default_claude_model: str = ""
-    default_codex_model: str = ""
+    default_claude_model: str = "opus"
+    default_claude_effort: str = "high"
+    default_codex_model: str = "gpt-6.1-terra"
+    default_codex_effort: str = "xhigh"
 
 
 class AITestRequest(BaseModel):

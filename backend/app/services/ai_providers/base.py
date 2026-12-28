@@ -58,5 +58,6 @@ class AIProvider(ABC):
         user_prompt: str,
         json_schema: dict,
         model: str | None = None,
+        effort: str | None = None,
     ) -> tuple[dict, str]:
         """Return (parsed_json_dict, resolved_model_name)."""

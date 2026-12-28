@@ -88,7 +88,77 @@ def _build_jinja_env() -> Environment:
 _JINJA_ENV = _build_jinja_env()
 
 
-def render_resume_latex(content: ResumeContent) -> str:
+RESUME_DENSITY_PRESETS = {
+    "normal": {
+        "margin_v": 8.5,
+        "margin_h": 11.5,
+        "parskip": 1.4,
+        "section_before": 5.5,
+        "section_after": 2.6,
+        "section_size": 9.6,
+        "section_lead": 11.2,
+        "name_size": 15.8,
+        "name_lead": 18.0,
+        "headline_size": 9.3,
+        "headline_lead": 11.0,
+        "subhead_size": 9.0,
+        "subhead_lead": 10.8,
+        "body_size": 8.7,
+        "body_lead": 10.6,
+        "meta_size": 8.3,
+        "meta_lead": 10.0,
+        "itemsep": 0.8,
+        "topsep": 1.2,
+        "entry_gap": 1.8,
+    },
+    "compact": {
+        "margin_v": 7.0,
+        "margin_h": 10.5,
+        "parskip": 1.0,
+        "section_before": 4.2,
+        "section_after": 2.0,
+        "section_size": 9.1,
+        "section_lead": 10.5,
+        "name_size": 14.8,
+        "name_lead": 16.8,
+        "headline_size": 8.9,
+        "headline_lead": 10.4,
+        "subhead_size": 8.6,
+        "subhead_lead": 10.2,
+        "body_size": 8.3,
+        "body_lead": 9.9,
+        "meta_size": 7.9,
+        "meta_lead": 9.4,
+        "itemsep": 0.4,
+        "topsep": 0.8,
+        "entry_gap": 1.2,
+    },
+    "ultra": {
+        "margin_v": 6.0,
+        "margin_h": 9.5,
+        "parskip": 0.6,
+        "section_before": 3.2,
+        "section_after": 1.5,
+        "section_size": 8.7,
+        "section_lead": 9.8,
+        "name_size": 14.0,
+        "name_lead": 15.8,
+        "headline_size": 8.5,
+        "headline_lead": 9.8,
+        "subhead_size": 8.2,
+        "subhead_lead": 9.6,
+        "body_size": 7.9,
+        "body_lead": 9.3,
+        "meta_size": 7.6,
+        "meta_lead": 8.9,
+        "itemsep": 0.2,
+        "topsep": 0.5,
+        "entry_gap": 0.8,
+    },
+}
+
+
+def render_resume_latex(content: ResumeContent, density: str = "normal") -> str:
     is_en = content.language == "en"
     labels = {
         "summary": "SUMMARY" if is_en else "RESUMO",
@@ -100,8 +170,9 @@ def render_resume_latex(content: ResumeContent) -> str:
         "languages": "LANGUAGES" if is_en else "IDIOMAS",
         "portfolio": "Portfolio" if is_en else "Portfólio",
     }
+    density_cfg = RESUME_DENSITY_PRESETS.get(density, RESUME_DENSITY_PRESETS["normal"])
     tpl = _JINJA_ENV.get_template("resume_ats.tex.j2")
-    return tpl.render(r=content, labels=labels, is_en=is_en)
+    return tpl.render(r=content, labels=labels, is_en=is_en, d=density_cfg)
 
 
 def render_letter_latex(

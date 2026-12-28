@@ -22,7 +22,11 @@ class ClaudeCLIProvider(AIProvider):
         binary = self._binary()
         if not binary:
             return False, "Binário 'claude' não encontrado no PATH.", settings.default_claude_model
-        return True, f"CLI pronto em {binary}", settings.default_claude_model or "default"
+        return (
+            True,
+            f"CLI pronto em {binary} ({settings.default_claude_model} · effort {settings.default_claude_effort})",
+            settings.default_claude_model or "opus",
+        )
 
     async def generate_json(
         self,
@@ -30,12 +34,14 @@ class ClaudeCLIProvider(AIProvider):
         user_prompt: str,
         json_schema: dict,
         model: str | None = None,
+        effort: str | None = None,
     ) -> tuple[dict, str]:
         binary = self._binary()
         if not binary:
             raise AIProviderError("Claude Code CLI não encontrado no host.")
 
-        chosen_model = (model or settings.default_claude_model or "").strip()
+        chosen_model = (model or settings.default_claude_model or "opus").strip()
+        chosen_effort = (effort or settings.default_claude_effort or "high").strip()
         cmd = [
             binary,
             "-p",
@@ -53,6 +59,8 @@ class ClaudeCLIProvider(AIProvider):
         ]
         if chosen_model and chosen_model != "default":
             cmd.extend(["--model", chosen_model])
+        if chosen_effort and chosen_effort != "default":
+            cmd.extend(["--effort", chosen_effort])
 
         env = os.environ.copy()
         env.pop("CLAUDECODE", None)

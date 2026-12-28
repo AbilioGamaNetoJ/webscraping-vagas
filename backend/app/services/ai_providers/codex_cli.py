@@ -42,7 +42,11 @@ class CodexCLIProvider(AIProvider):
         binary = self._binary()
         if not binary:
             return False, "Binário 'codex' não encontrado no PATH.", settings.default_codex_model
-        return True, f"CLI pronto em {binary}", settings.default_codex_model or "default"
+        return (
+            True,
+            f"CLI pronto em {binary} ({settings.default_codex_model} · effort {settings.default_codex_effort})",
+            settings.default_codex_model or "gpt-6.1-terra",
+        )
 
     async def generate_json(
         self,
@@ -50,12 +54,14 @@ class CodexCLIProvider(AIProvider):
         user_prompt: str,
         json_schema: dict,
         model: str | None = None,
+        effort: str | None = None,
     ) -> tuple[dict, str]:
         binary = self._binary()
         if not binary:
             raise AIProviderError("OpenAI Codex CLI não encontrado no host.")
 
-        chosen_model = (model or settings.default_codex_model or "").strip()
+        chosen_model = (model or settings.default_codex_model or "gpt-6.1-terra").strip()
+        chosen_effort = (effort or settings.default_codex_effort or "xhigh").strip()
         strict_schema = _make_openai_strict_schema(json_schema)
 
         with tempfile.TemporaryDirectory(prefix="codex_exec_") as tmpdir:
@@ -78,6 +84,8 @@ class CodexCLIProvider(AIProvider):
             ]
             if chosen_model and chosen_model != "default":
                 cmd.extend(["-m", chosen_model])
+            if chosen_effort and chosen_effort != "default":
+                cmd.extend(["--effort", chosen_effort])
             cmd.append("-")
 
             combined_prompt = (

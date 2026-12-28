@@ -17,9 +17,17 @@ BLOCK_MARKERS = (
     "access denied",
     "solicitação bloqueada",
     "bloqueou você",
+    "verificação adicional necessária",
+    "additional verification required",
+    "ray id",
+    "cloudflare",
+    "enable javascript and cookies",
+    "checking your browser",
     "fazer login",
     "entrar na sua conta",
 )
+
+BODY_BLOCK_MARKERS = BLOCK_MARKERS[:-2]
 
 
 def _clean_text(text: str) -> str:
@@ -99,12 +107,13 @@ def _fetch_with_playwright(url: str, source: str) -> tuple[bool, str, str]:
 
             title_low = page.title().lower()
             body_text = page.inner_text("body")
-            if any(m in title_low for m in BLOCK_MARKERS) or any(m in body_text.lower()[:800] for m in BLOCK_MARKERS[:6]):
+            body_low = body_text.lower()[:1200]
+            if any(m in title_low for m in BLOCK_MARKERS) or any(m in body_low for m in BODY_BLOCK_MARKERS):
                 browser.close()
                 return (
                     False,
                     "",
-                    "O portal bloqueou a leitura automática (Cloudflare/login). Cole a descrição manualmente abaixo.",
+                    "O portal bloqueou a leitura automática (Cloudflare/verificação humana). Abra a vaga no navegador e cole a descrição manualmente abaixo.",
                 )
 
             for sel in selectors.get(source, ["main", "article", "body"]):

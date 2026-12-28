@@ -196,12 +196,18 @@ class ScrapeManager:
             )
 
             new_saved = 0
+            duplicates_in_batch = 0
+            already_in_db = 0
+            unique_after_filters = 0
             db = SessionLocal()
             try:
                 seen_keys: set[str] = set()
                 for job in filtered_jobs:
                     dedup_key = build_dedup_key(job.get("titulo", ""), job.get("empresa", ""))
-                    if not dedup_key or dedup_key in seen_keys:
+                    if not dedup_key:
+                        continue
+                    if dedup_key in seen_keys:
+                        duplicates_in_batch += 1
                         continue
                     seen_keys.add(dedup_key)
 
@@ -221,17 +227,27 @@ class ScrapeManager:
                             scrape_run_id=run_id,
                         )
                         .on_conflict_do_nothing(index_elements=["dedup_key"])
+                        .returning(Job.id)
                     )
                     res = db.execute(stmt)
-                    if res.rowcount and res.rowcount > 0:
+                    if res.scalar_one_or_none() is not None:
                         new_saved += 1
+                    else:
+                        already_in_db += 1
+
+                unique_after_filters = len(seen_keys)
+                on_log(
+                    f"Deduplicação e persistência: {unique_after_filters} única(s) de {len(filtered_jobs)} após filtro "
+                    f"(-{duplicates_in_batch} duplicata(s) na coleta, {already_in_db} já existente(s) no banco) "
+                    f"→ +{new_saved} nova(s) vaga(s) salva(s)."
+                )
 
                 final_status = "cancelled" if state.cancel_event.is_set() else "completed"
                 run = db.get(ScrapeRun, run_id)
                 if run:
                     run.status = final_status
                     run.total_found = len(all_raw)
-                    run.total_after_filters = len(filtered_jobs)
+                    run.total_after_filters = unique_after_filters
                     run.total_new_saved = new_saved
                     run.source_stats_json = source_stats
                     run.logs_text = "\n".join(logs)
@@ -240,13 +256,12 @@ class ScrapeManager:
             finally:
                 db.close()
 
-            on_log(f"Persistência concluída: {new_saved} nova(s) vaga(s) salva(s) no PostgreSQL.")
             state.emit(
                 "complete",
                 {
                     "status": "cancelled" if state.cancel_event.is_set() else "completed",
                     "total_found": len(all_raw),
-                    "total_after_filters": len(filtered_jobs),
+                    "total_after_filters": unique_after_filters,
                     "total_new_saved": new_saved,
                     "source_stats": source_stats,
                 },

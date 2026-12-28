@@ -36,10 +36,10 @@ def _build_resume_system_prompt(ai_context: dict) -> str:
         "Você é um especialista sênior em recrutamento técnico e otimização ATS (Applicant Tracking System) "
         "que prepara currículos em formato estruturado para compilação em LaTeX de 1 página A4.\n\n"
         f"{ai_context['rules']}\n\n"
-        "DIRETRIZES DE OTIMIZAÇÃO ATS E CONCISÃO (1 PÁGINA A4):\n"
+        "DIRETRIZES DE OTIMIZAÇÃO ATS E CONCISÃO (OBRIGATÓRIO: 1 ÚNICA PÁGINA A4):\n"
         "- Incorpore naturalmente as palavras-chave técnicas literais da vaga que EXISTEM na base de conhecimento do candidato.\n"
         "- Ordene habilidades e projetos colocando primeiro o que mais conversa com a vaga.\n"
-        "- Escolha de 3 a 5 projetos em produção mais aderentes à vaga + 1 a 2 projetos técnicos (evite texto prolixo para caber em 1 página A4 limpa).\n"
+        "- O currículo DEVE caber confortavelmente em EXATAMENTE 1 PÁGINA A4: resumo de 2 a 3 linhas, no máximo 2 a 3 bullets curtos por experiência, 3 projetos em produção mais aderentes à vaga (descrição de 1 a 2 linhas cada) e 1 projeto técnico enxuto.\n"
         "- Use verbos de ação concretos + tecnologia + entrega/resultado comprovado.\n"
         "- Preencha ai_notes.matched_keywords com as palavras-chave da vaga atendidas, "
         "ai_notes.missing_requirements com requisitos da vaga que o candidato não possui (sem inventar no currículo), "
@@ -71,7 +71,7 @@ async def generate_resume_for_job(
         language=language,
         doc_ids=knowledge_doc_ids,
     )
-    provider, resolved_model = resolve_provider(db, provider_id, model)
+    provider, resolved_model, resolved_effort = resolve_provider(db, provider_id, model)
 
     system_prompt = _build_resume_system_prompt(ai_context)
     job_desc = (job.description or "").strip() or "(Descrição completa não informada; adapte usando título, empresa, nível e modalidade.)"
@@ -111,15 +111,23 @@ async def generate_resume_for_job(
         user_prompt=user_prompt,
         json_schema=schema,
         model=resolved_model,
+        effort=resolved_effort,
     )
 
     content = ResumeContent.model_validate(raw_json)
-    tex_source = render_resume_latex(content)
 
     version = _next_version(db, job.id)
     resume_id = uuid.uuid4()
     pdf_filename = f"resume_{job.id.hex[:8]}_v{version}_{resume_id.hex[:6]}.pdf"
-    compiled = await compile_tex_to_pdf(tex_source, pdf_filename, passes=2)
+
+    # Automatically fit onto 1 single A4 page by stepping density if needed (no extra AI call)
+    tex_source = ""
+    compiled: dict = {}
+    for density in ("normal", "compact", "ultra"):
+        tex_source = render_resume_latex(content, density=density)
+        compiled = await compile_tex_to_pdf(tex_source, pdf_filename, passes=2)
+        if compiled["page_count"] <= 1:
+            break
 
     record = GeneratedResume(
         id=resume_id,

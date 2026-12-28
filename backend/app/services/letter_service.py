@@ -65,7 +65,7 @@ async def generate_letter_for_job(
         language=language,
         doc_ids=knowledge_doc_ids,
     )
-    provider, resolved_model = resolve_provider(db, provider_id, model)
+    provider, resolved_model, resolved_effort = resolve_provider(db, provider_id, model)
     rec = recommender_info or RecommenderInfo()
 
     system_prompt = (
@@ -127,6 +127,7 @@ async def generate_letter_for_job(
         user_prompt=user_prompt,
         json_schema=schema,
         model=resolved_model,
+        effort=resolved_effort,
     )
     structured = LetterStructuredOutput.model_validate(raw_json)
     plain_text = _format_letter_plain_text(structured)

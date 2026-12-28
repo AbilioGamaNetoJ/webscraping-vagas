@@ -42,14 +42,18 @@ def get_ai_settings(db: Session) -> AISettingsPayload:
     row = db.get(AppSetting, "ai_settings")
     if row and isinstance(row.value_json, dict):
         return AISettingsPayload(
-            default_provider=row.value_json.get("default_provider", settings.default_ai_provider),
-            default_claude_model=row.value_json.get("default_claude_model", settings.default_claude_model),
-            default_codex_model=row.value_json.get("default_codex_model", settings.default_codex_model),
+            default_provider=row.value_json.get("default_provider") or settings.default_ai_provider,
+            default_claude_model=row.value_json.get("default_claude_model") or settings.default_claude_model,
+            default_claude_effort=row.value_json.get("default_claude_effort") or settings.default_claude_effort,
+            default_codex_model=row.value_json.get("default_codex_model") or settings.default_codex_model,
+            default_codex_effort=row.value_json.get("default_codex_effort") or settings.default_codex_effort,
         )
     return AISettingsPayload(
         default_provider=settings.default_ai_provider,
         default_claude_model=settings.default_claude_model,
+        default_claude_effort=settings.default_claude_effort,
         default_codex_model=settings.default_codex_model,
+        default_codex_effort=settings.default_codex_effort,
     )
 
 
@@ -67,7 +71,7 @@ def resolve_provider(
     db: Session,
     requested_provider: str | None = None,
     requested_model: str | None = None,
-) -> tuple[AIProvider, str | None]:
+) -> tuple[AIProvider, str | None, str | None]:
     providers = get_providers()
     saved = get_ai_settings(db)
     pid = (requested_provider or saved.default_provider or "claude_cli").strip()
@@ -81,9 +85,11 @@ def resolve_provider(
         raise AIProviderError(f"Provedor '{provider.label}' indisponível: {detail}")
 
     model = (requested_model or "").strip() or None
-    if not model:
-        if pid == "claude_cli" and saved.default_claude_model:
-            model = saved.default_claude_model
-        elif pid == "codex_cli" and saved.default_codex_model:
-            model = saved.default_codex_model
-    return provider, model
+    effort: str | None = None
+    if pid == "claude_cli":
+        model = model or saved.default_claude_model or settings.default_claude_model
+        effort = saved.default_claude_effort or settings.default_claude_effort
+    elif pid == "codex_cli":
+        model = model or saved.default_codex_model or settings.default_codex_model
+        effort = saved.default_codex_effort or settings.default_codex_effort
+    return provider, model, effort

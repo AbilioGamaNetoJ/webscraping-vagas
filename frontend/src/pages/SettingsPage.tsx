@@ -87,15 +87,19 @@ export function SettingsPage({ aiStatus }: SettingsPageProps) {
   const { saved, triggerSaved } = useSaveFeedback();
 
   const [defaultProvider, setDefaultProvider] = useState("claude_cli");
-  const [claudeModel, setClaudeModel] = useState("");
-  const [codexModel, setCodexModel] = useState("");
+  const [claudeModel, setClaudeModel] = useState("opus");
+  const [claudeEffort, setClaudeEffort] = useState("high");
+  const [codexModel, setCodexModel] = useState("gpt-6.1-terra");
+  const [codexEffort, setCodexEffort] = useState("xhigh");
   const [testingId, setTestingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (aiStatus?.settings) {
       setDefaultProvider(aiStatus.settings.default_provider);
-      setClaudeModel(aiStatus.settings.default_claude_model || "");
-      setCodexModel(aiStatus.settings.default_codex_model || "");
+      setClaudeModel(aiStatus.settings.default_claude_model || "opus");
+      setClaudeEffort(aiStatus.settings.default_claude_effort || "high");
+      setCodexModel(aiStatus.settings.default_codex_model || "gpt-6.1-terra");
+      setCodexEffort(aiStatus.settings.default_codex_effort || "xhigh");
     }
   }, [aiStatus]);
 
@@ -103,8 +107,10 @@ export function SettingsPage({ aiStatus }: SettingsPageProps) {
     mutationFn: () =>
       api.saveAISettings({
         default_provider: defaultProvider,
-        default_claude_model: claudeModel.trim(),
-        default_codex_model: codexModel.trim(),
+        default_claude_model: claudeModel.trim() || "opus",
+        default_claude_effort: claudeEffort,
+        default_codex_model: codexModel.trim() || "gpt-6.1-terra",
+        default_codex_effort: codexEffort,
       }),
     onSuccess: () => {
       triggerSaved();
@@ -410,7 +416,7 @@ export function SettingsPage({ aiStatus }: SettingsPageProps) {
           label="Salvando preferências de IA no banco local..."
         />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Provedor padrão
@@ -429,23 +435,54 @@ export function SettingsPage({ aiStatus }: SettingsPageProps) {
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-              Modelo Claude CLI (opcional)
+              Modelo Claude CLI
             </label>
             <Input
               value={claudeModel}
               onChange={(e) => setClaudeModel(e.target.value)}
-              placeholder="vazio = padrão da assinatura (ex.: sonnet)"
+              placeholder="opus"
             />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-              Modelo Codex CLI (opcional)
+              Effort Claude CLI
+            </label>
+            <Select
+              value={claudeEffort}
+              onChange={(e) => setClaudeEffort(e.target.value)}
+              className="w-full"
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="xhigh">Extra High</option>
+              <option value="max">Max</option>
+            </Select>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
+              Modelo Codex CLI
             </label>
             <Input
               value={codexModel}
               onChange={(e) => setCodexModel(e.target.value)}
-              placeholder="vazio = padrão da assinatura"
+              placeholder="gpt-6.1-terra"
             />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
+              Effort Codex CLI
+            </label>
+            <Select
+              value={codexEffort}
+              onChange={(e) => setCodexEffort(e.target.value)}
+              className="w-full"
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="xhigh">Extra High</option>
+            </Select>
           </div>
         </div>
         <div className="flex justify-end">

@@ -30,6 +30,7 @@ class OpenAICompatProvider(AIProvider):
         user_prompt: str,
         json_schema: dict,
         model: str | None = None,
+        effort: str | None = None,
     ) -> tuple[dict, str]:
         if not self.api_key:
             raise AIProviderError(f"{self.label}: API key não configurada no .env.")
@@ -84,6 +85,7 @@ class AnthropicAPIProvider(AIProvider):
         user_prompt: str,
         json_schema: dict,
         model: str | None = None,
+        effort: str | None = None,
     ) -> tuple[dict, str]:
         api_key = settings.anthropic_api_key.strip()
         if not api_key:
