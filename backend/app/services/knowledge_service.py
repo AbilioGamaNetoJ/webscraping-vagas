@@ -7,13 +7,15 @@ import shutil
 import uuid
 from pathlib import Path
 
+from typing import Literal
+
 from docx import Document as DocxDocument
 from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import REPO_ROOT, SEED_DIR, UPLOADS_DIR
-from app.models import FilterPreset, KnowledgeDocument
+from app.models import FilterPreset, Job, KnowledgeDocument
 from app.scrapers.filters import default_filters_dict
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".md", ".txt"}
@@ -91,18 +93,7 @@ def parse_answered_questionnaire(text: str) -> tuple[list[tuple[str, str]], int]
     return answered, total
 
 
-def build_ai_context(db: Session) -> dict:
-    """Assemble active knowledge documents into a clean prompt context + metadata."""
-    docs = (
-        db.execute(
-            select(KnowledgeDocument)
-            .where(KnowledgeDocument.is_active.is_(True))
-            .order_by(KnowledgeDocument.sort_order.asc(), KnowledgeDocument.created_at.asc())
-        )
-        .scalars()
-        .all()
-    )
-
+def _assemble_context_from_docs(docs: list[KnowledgeDocument]) -> dict:
     rules_parts: list[str] = []
     context_parts: list[str] = []
     answered_count = 0
@@ -142,10 +133,229 @@ def build_ai_context(db: Session) -> dict:
         "rules": rules_text,
         "context": context_text,
         "active_documents": active_titles,
+        "selected_doc_ids": [str(d.id) for d in docs],
         "questionnaire_answered": answered_count,
         "questionnaire_total": total_questions,
         "total_chars": len(rules_text) + len(context_text),
     }
+
+
+def build_ai_context(db: Session) -> dict:
+    """Assemble active knowledge documents into a clean prompt context + metadata."""
+    docs = (
+        db.execute(
+            select(KnowledgeDocument)
+            .where(KnowledgeDocument.is_active.is_(True))
+            .order_by(KnowledgeDocument.sort_order.asc(), KnowledgeDocument.created_at.asc())
+        )
+        .scalars()
+        .all()
+    )
+    return _assemble_context_from_docs(list(docs))
+
+
+_TEACHING_TITLE_RE = re.compile(
+    r"\b(professor|professora|docente|docência|instrutor|instrutora|educador|educadora|teacher|instructor|lecturer|tutor|pedag[oó]g\w*)\b",
+    re.IGNORECASE,
+)
+_TEACHING_DESC_RE = re.compile(
+    r"\b(professor|professora|docente|docência|sala de aula|plano de aula|ensino fundamental|ensino m[eé]dio|rob[oó]tica educacional|aulas de inform[aá]tica|aulas de programa[cç][aã]o|escola|col[eé]gio|pedag[oó]gic\w*)\b",
+    re.IGNORECASE,
+)
+_EN_MARKERS_RE = re.compile(
+    r"\b(requirements|responsibilities|qualifications|experience with|we are looking for|software engineer|full[- ]?stack developer|frontend developer|backend developer|about the role|you will|what you['’]ll|nice to have|skills|benefits|must have|strong knowledge)\b",
+    re.IGNORECASE,
+)
+_PT_MARKERS_RE = re.compile(
+    r"\b(vaga|requisitos|experi[eê]ncia|conhecimento|desenvolvedor|desenvolvedora|empresa|benef[ií]cios|atua[cç][aã]o|atividades|diferenciais|responsabilidades|contrata[cç][aã]o|remoto|h[ií]brido|presencial|sal[aá]rio|candidato)\b",
+    re.IGNORECASE,
+)
+_TEACHING_DOC_RE = re.compile(
+    r"(professor|docent|ensino|pedagog|rob[oó]tica|teacher|instrutor)",
+    re.IGNORECASE,
+)
+
+
+def detect_job_profile(title: str, description: str) -> Literal["teaching", "dev"]:
+    """Detect whether a job is a teaching/education role or a software engineering role."""
+    if _TEACHING_TITLE_RE.search(title or ""):
+        return "teaching"
+    desc_hits = len(_TEACHING_DESC_RE.findall(description or ""))
+    if desc_hits >= 3:
+        return "teaching"
+    return "dev"
+
+
+def detect_job_language(
+    title: str,
+    description: str,
+    requested_language: str = "auto",
+) -> Literal["pt-BR", "en"]:
+    """Detect target resume/letter language from job text or explicit user choice."""
+    if requested_language == "en":
+        return "en"
+    if requested_language == "pt-BR":
+        return "pt-BR"
+
+    combined = f"{title or ''}\n{description or ''}"
+    en_score = len(_EN_MARKERS_RE.findall(combined))
+    pt_score = len(_PT_MARKERS_RE.findall(combined))
+    if en_score >= 2 and en_score > pt_score:
+        return "en"
+    return "pt-BR"
+
+
+def _is_teaching_doc(doc: KnowledgeDocument) -> bool:
+    haystack = f"{doc.slug or ''} {doc.title or ''} {doc.original_filename or ''}"
+    return bool(_TEACHING_DOC_RE.search(haystack))
+
+
+def select_knowledge_docs_for_job(
+    all_docs: list[KnowledgeDocument],
+    title: str,
+    description: str,
+    language: str = "auto",
+) -> dict:
+    """Automatically choose the most relevant knowledge base documents for a specific job."""
+    profile = detect_job_profile(title, description)
+    target_lang = detect_job_language(title, description, language)
+
+    has_pt_base = any(d.doc_type == "resume_base_pt" and d.is_active for d in all_docs)
+    has_en_base = any(d.doc_type == "resume_base_en" and d.is_active for d in all_docs)
+
+    selected: list[KnowledgeDocument] = []
+    for doc in all_docs:
+        if doc.doc_type == "ai_rules":
+            if doc.is_active:
+                selected.append(doc)
+            continue
+
+        if doc.doc_type == "resume_base_en":
+            if doc.is_active and (target_lang == "en" or not has_pt_base):
+                selected.append(doc)
+            continue
+
+        if doc.doc_type == "resume_base_pt":
+            if doc.is_active and (target_lang == "pt-BR" or not has_en_base):
+                selected.append(doc)
+            continue
+
+        if _is_teaching_doc(doc):
+            if profile == "teaching":
+                selected.append(doc)
+            continue
+
+        if doc.is_active:
+            selected.append(doc)
+
+    if profile == "teaching":
+        reason = (
+            f"Vaga de docência/educação detectada ({target_lang}) — "
+            "currículo de professor incluído automaticamente."
+        )
+    elif target_lang == "en":
+        reason = (
+            "Vaga técnica em inglês — priorizando Base Resume (EN) e persona factual "
+            "para economizar contexto."
+        )
+    else:
+        reason = (
+            "Vaga técnica em português — priorizando Currículo Base (PT-BR), "
+            "persona factual e questionário."
+        )
+
+    return {
+        "detected_profile": profile,
+        "detected_language": target_lang,
+        "reason": reason,
+        "selected_docs": selected,
+    }
+
+
+def recommend_knowledge_for_job(
+    db: Session,
+    job: Job,
+    language: str = "auto",
+) -> dict:
+    """Return smart per-job document recommendations and full document metadata for UI selection."""
+    all_docs = list(
+        db.execute(
+            select(KnowledgeDocument).order_by(
+                KnowledgeDocument.sort_order.asc(), KnowledgeDocument.created_at.asc()
+            )
+        )
+        .scalars()
+        .all()
+    )
+    result = select_knowledge_docs_for_job(
+        all_docs=all_docs,
+        title=job.title,
+        description=job.description,
+        language=language,
+    )
+    rec_ids = {d.id for d in result["selected_docs"]}
+    return {
+        "detected_profile": result["detected_profile"],
+        "detected_language": result["detected_language"],
+        "reason": result["reason"],
+        "recommended_doc_ids": [d.id for d in result["selected_docs"]],
+        "documents": [
+            {
+                "id": d.id,
+                "title": d.title,
+                "doc_type": d.doc_type,
+                "is_active": d.is_active,
+                "recommended": d.id in rec_ids,
+                "chars": len(d.content_text or ""),
+            }
+            for d in all_docs
+        ],
+    }
+
+
+def build_ai_context_for_job(
+    db: Session,
+    job: Job,
+    language: str = "auto",
+    doc_ids: list[uuid.UUID] | None = None,
+) -> dict:
+    """Build job-tailored AI context using automatic selection or explicit user document overrides."""
+    all_docs = list(
+        db.execute(
+            select(KnowledgeDocument).order_by(
+                KnowledgeDocument.sort_order.asc(), KnowledgeDocument.created_at.asc()
+            )
+        )
+        .scalars()
+        .all()
+    )
+    auto = select_knowledge_docs_for_job(
+        all_docs=all_docs,
+        title=job.title,
+        description=job.description,
+        language=language,
+    )
+
+    if doc_ids is not None:
+        requested = set(doc_ids)
+        chosen = [
+            d
+            for d in all_docs
+            if d.id in requested or (d.doc_type == "ai_rules" and d.is_active)
+        ]
+        ctx = _assemble_context_from_docs(chosen)
+        ctx["selection_mode"] = "manual"
+        ctx["detected_profile"] = auto["detected_profile"]
+        ctx["detected_language"] = auto["detected_language"]
+        ctx["reason"] = "Seleção manual de documentos aplicada para esta vaga."
+        return ctx
+
+    ctx = _assemble_context_from_docs(auto["selected_docs"])
+    ctx["selection_mode"] = "auto"
+    ctx["detected_profile"] = auto["detected_profile"]
+    ctx["detected_language"] = auto["detected_language"]
+    ctx["reason"] = auto["reason"]
+    return ctx
 
 
 def save_uploaded_document(

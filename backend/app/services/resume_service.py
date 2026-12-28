@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models import GeneratedResume, Job
 from app.schemas import ResumeContent
 from app.services.ai_providers.router import resolve_provider
-from app.services.knowledge_service import build_ai_context
+from app.services.knowledge_service import build_ai_context_for_job
 from app.services.latex_service import compile_tex_to_pdf, render_resume_latex
 
 
@@ -26,6 +26,12 @@ def _language_instruction(language: str) -> str:
 
 
 def _build_resume_system_prompt(ai_context: dict) -> str:
+    profile_note = (
+        "\n- NOTA DE PERFIL: Esta vaga foi identificada como de docência/educação. "
+        "Neste caso, destaque a experiência como Professor de Informática, Programação e Robótica como eixo principal.\n"
+        if ai_context.get("detected_profile") == "teaching"
+        else ""
+    )
     return (
         "Você é um especialista sênior em recrutamento técnico e otimização ATS (Applicant Tracking System) "
         "que prepara currículos em formato estruturado para compilação em LaTeX de 1 página A4.\n\n"
@@ -37,8 +43,8 @@ def _build_resume_system_prompt(ai_context: dict) -> str:
         "- Use verbos de ação concretos + tecnologia + entrega/resultado comprovado.\n"
         "- Preencha ai_notes.matched_keywords com as palavras-chave da vaga atendidas, "
         "ai_notes.missing_requirements com requisitos da vaga que o candidato não possui (sem inventar no currículo), "
-        "e ai_notes.tailoring_summary com um resumo curto das adaptações feitas.\n\n"
-        f"# BASE DE CONHECIMENTO ATIVA DO CANDIDATO\n\n{ai_context['context']}"
+        f"e ai_notes.tailoring_summary com um resumo curto das adaptações feitas.{profile_note}\n\n"
+        f"# BASE DE CONHECIMENTO SELECIONADA PARA ESTA VAGA\n\n{ai_context['context']}"
     )
 
 
@@ -57,8 +63,14 @@ async def generate_resume_for_job(
     language: str = "auto",
     user_instructions: str = "",
     parent_resume: GeneratedResume | None = None,
+    knowledge_doc_ids: list[uuid.UUID] | None = None,
 ) -> GeneratedResume:
-    ai_context = build_ai_context(db)
+    ai_context = build_ai_context_for_job(
+        db,
+        job=job,
+        language=language,
+        doc_ids=knowledge_doc_ids,
+    )
     provider, resolved_model = resolve_provider(db, provider_id, model)
 
     system_prompt = _build_resume_system_prompt(ai_context)

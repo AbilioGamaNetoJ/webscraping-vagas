@@ -6,14 +6,23 @@ import {
   Code2,
   Download,
   FileText,
-  Loader2,
   RefreshCw,
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { GeneratedResume, Job, LanguageOption, SystemAIStatus } from "@/lib/types";
-import { Badge, Button, Select, Textarea } from "@/components/ui/primitives";
+import { useSaveFeedback } from "@/lib/useSaveFeedback";
+import {
+  Badge,
+  Button,
+  OperationProgressBar,
+  Select,
+  Skeleton,
+  Textarea,
+  cn,
+} from "@/components/ui/primitives";
+import { JobKnowledgeSelector } from "@/components/jobs/JobKnowledgeSelector";
 
 interface ResumeStudioProps {
   job: Job;
@@ -22,6 +31,7 @@ interface ResumeStudioProps {
 
 export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
   const qc = useQueryClient();
+  const { saved: recompileSaved, triggerSaved: triggerRecompileSaved } = useSaveFeedback();
   const { data: resumes = [], isLoading } = useQuery({
     queryKey: ["job-resumes", job.id],
     queryFn: () => api.listResumes(job.id),
@@ -30,6 +40,7 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [provider, setProvider] = useState<string>("");
   const [language, setLanguage] = useState<LanguageOption>("auto");
+  const [selectedDocIds, setSelectedDocIds] = useState<string[] | null>(null);
   const [initialInstructions, setInitialInstructions] = useState("");
   const [feedbackInstructions, setFeedbackInstructions] = useState("");
   const [viewMode, setViewMode] = useState<"pdf" | "latex">("pdf");
@@ -57,6 +68,7 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
         provider: provider || undefined,
         language,
         user_instructions: initialInstructions,
+        knowledge_doc_ids: selectedDocIds ?? undefined,
       }),
     onSuccess: (created) => {
       toast.success(`Currículo ATS v${created.version} gerado e compilado em LaTeX.`);
@@ -74,6 +86,7 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
         provider: provider || undefined,
         language,
         user_instructions: feedbackInstructions,
+        knowledge_doc_ids: selectedDocIds ?? undefined,
       }),
     onSuccess: (created) => {
       toast.success(`Nova versão v${created.version} gerada com suas correções.`);
@@ -89,6 +102,7 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
   const recompileMutation = useMutation({
     mutationFn: () => api.recompileResume(activeResume!.id, editableTex),
     onSuccess: (updated) => {
+      triggerRecompileSaved();
       toast.success(`PDF recompilado (${updated.page_count} pág.).`);
       setPdfNonce((n) => n + 1);
       setViewMode("pdf");
@@ -100,12 +114,12 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
   const busy = generateMutation.isPending || regenerateMutation.isPending;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 animate-page-enter">
       {/* Generation controls bar */}
-      <div className="rounded-[2px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-3">
+      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 p-4 space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[200px] flex-1">
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Provedor de IA
             </label>
             <Select
@@ -122,7 +136,7 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
           </div>
 
           <div className="w-36">
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Idioma
             </label>
             <Select
@@ -139,23 +153,24 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
           <Button
             variant="primary"
             disabled={busy || !aiStatus?.latex.available}
+            loading={generateMutation.isPending}
+            loadingLabel="Gerando ATS LaTeX..."
             onClick={() => generateMutation.mutate()}
           >
-            {generateMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-            ) : (
-              <Sparkles className="h-4 w-4" strokeWidth={1.75} />
-            )}
-            {generateMutation.isPending
-              ? "Gerando ATS LaTeX..."
-              : resumes.length > 0
-                ? "Gerar Nova Versão"
-                : "Gerar Currículo ATS (PDF)"}
+            <Sparkles className="h-4 w-4" strokeWidth={1.85} />
+            {resumes.length > 0 ? "Gerar Nova Versão" : "Gerar Currículo ATS (PDF)"}
           </Button>
         </div>
 
+        <JobKnowledgeSelector
+          jobId={job.id}
+          language={language}
+          selectedDocIds={selectedDocIds}
+          onChangeSelectedDocIds={setSelectedDocIds}
+        />
+
         <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+          <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
             Instruções iniciais opcionais (ex.: destacar projetos backend, focar em Python/FastAPI)
           </label>
           <Textarea
@@ -167,8 +182,8 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
         </div>
 
         {!job.description.trim() && (
-          <div className="flex items-center gap-2 text-xs text-[var(--signal-warn-ink)]">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--signal-warn-border)] bg-[var(--signal-warn-soft)] px-3 py-2 text-xs text-[var(--signal-warn-ink)]">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
             <span>
               Esta vaga ainda não tem descrição completa. Extraia ou cole na aba Descrição para uma otimização ATS mais precisa.
             </span>
@@ -176,9 +191,27 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
         )}
       </div>
 
+      <OperationProgressBar
+        active={generateMutation.isPending || regenerateMutation.isPending || recompileMutation.isPending}
+        label={
+          recompileMutation.isPending
+            ? "Salvando .tex e recompilando PDF no servidor LaTeX..."
+            : regenerateMutation.isPending
+              ? "Aplicando suas instruções e compilando nova versão do currículo..."
+              : "Gerando currículo ATS otimizado e compilando PDF em LaTeX..."
+        }
+      />
+
       {/* Generated resume viewer + feedback loop */}
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--ink-muted)]">Carregando versões...</p>
+        <div className="space-y-3 py-2">
+          <div className="flex gap-2">
+            <Skeleton className="h-7 w-12 rounded-lg" />
+            <Skeleton className="h-6 w-20 rounded-full" />
+            <Skeleton className="h-6 w-28 rounded-full" />
+          </div>
+          <Skeleton className="h-96 w-full rounded-2xl" />
+        </div>
       ) : activeResume ? (
         <div className="space-y-4">
           {/* Version selector & actions */}
@@ -189,19 +222,20 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
                   key={r.id}
                   type="button"
                   onClick={() => setSelectedId(r.id)}
-                  className={`btn-tactile rounded-[2px] border px-2.5 py-1 font-mono-data text-xs cursor-pointer ${
+                  className={cn(
+                    "chip-interactive rounded-lg border px-2.5 py-1 font-mono-data text-xs cursor-pointer",
                     r.id === activeResume.id
                       ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-soft-ink)] font-semibold"
-                      : "border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
-                  }`}
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  )}
                 >
                   v{r.version}
                 </button>
               ))}
-              <Badge tone={activeResume.page_count === 1 ? "accent" : "warn"} className="font-mono-data">
+              <Badge tone={activeResume.page_count === 1 ? "success" : "warn"} className="font-mono-data">
                 {activeResume.page_count} pág.
               </Badge>
-              <Badge tone={activeResume.ats_text_valid ? "accent" : "danger"}>
+              <Badge tone={activeResume.ats_text_valid ? "success" : "danger"}>
                 {activeResume.ats_text_valid ? (
                   <CheckCircle2 className="h-3 w-3" />
                 ) : (
@@ -233,16 +267,16 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
               </Button>
               <a
                 href={`/api/resumes/${activeResume.id}/pdf?download=true`}
-                download
-                className="btn-tactile inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                download="abiliogama_curriculo.pdf"
+                className="btn-tactile btn-lift inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--bg-hover)]"
               >
                 <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                 PDF
               </a>
               <a
                 href={`/api/resumes/${activeResume.id}/tex`}
-                download
-                className="btn-tactile inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                download="abiliogama_curriculo.tex"
+                className="btn-tactile btn-lift inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--bg-hover)]"
               >
                 <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                 .tex
@@ -254,15 +288,15 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
           {(activeResume.ai_notes_json?.matched_keywords?.length ||
             activeResume.ai_notes_json?.missing_requirements?.length ||
             activeResume.ai_notes_json?.tailoring_summary) && (
-            <div className="rounded-[2px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs space-y-2">
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 text-xs space-y-2.5">
               {activeResume.ai_notes_json.tailoring_summary && (
-                <p className="text-[var(--ink-primary)]">
+                <p className="text-[var(--ink-primary)] leading-relaxed">
                   <strong>Adaptação aplicada:</strong> {activeResume.ai_notes_json.tailoring_summary}
                 </p>
               )}
               {activeResume.ai_notes_json.matched_keywords &&
                 activeResume.ai_notes_json.matched_keywords.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium text-[var(--ink-secondary)] mr-1">Keywords ATS:</span>
                     {activeResume.ai_notes_json.matched_keywords.map((kw) => (
                       <Badge key={kw} tone="accent">
@@ -273,7 +307,7 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
                 )}
               {activeResume.ai_notes_json.missing_requirements &&
                 activeResume.ai_notes_json.missing_requirements.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium text-[var(--signal-warn-ink)] mr-1">
                       Requisitos fora da base (não inventados):
                     </span>
@@ -289,7 +323,7 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
 
           {/* PDF Preview or Editable LaTeX Source */}
           {viewMode === "pdf" ? (
-            <div className="overflow-hidden rounded-[2px] border border-[var(--border-strong)] bg-[#e9e6de]">
+            <div className="overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] shadow-[var(--shadow-sm)]">
               <iframe
                 key={`${activeResume.id}-${pdfNonce}`}
                 src={`/api/resumes/${activeResume.id}/pdf?v=${pdfNonce}`}
@@ -298,22 +332,21 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
               />
             </div>
           ) : (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-[var(--ink-secondary)]">
                   Edite o código LaTeX abaixo e recompile o PDF diretamente sem gastar chamada de IA.
                 </span>
                 <Button
                   size="sm"
                   variant="primary"
-                  disabled={recompileMutation.isPending}
+                  loading={recompileMutation.isPending}
+                  loadingLabel="Compilando..."
+                  saved={recompileSaved}
+                  savedLabel="Compilado!"
                   onClick={() => recompileMutation.mutate()}
                 >
-                  {recompileMutation.isPending ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  )}
+                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
                   Recompilar PDF
                 </Button>
               </div>
@@ -327,7 +360,7 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
           )}
 
           {/* Iterative feedback / Regenerate box */}
-          <div className="rounded-[2px] border border-[#e3c7b9] bg-[var(--signal-warn-soft)]/55 p-4 space-y-2.5">
+          <div className="rounded-2xl border border-[var(--signal-warn-border)] bg-[var(--signal-warn-soft)] p-4 space-y-3">
             <div className="text-xs font-semibold text-[var(--signal-warn-ink)]">
               Algo ficou errado na preparação da v{activeResume.version}? Peça para refazer com suas instruções
             </div>
@@ -342,23 +375,19 @@ export function ResumeStudio({ job, aiStatus }: ResumeStudioProps) {
               <Button
                 variant="warn"
                 disabled={feedbackInstructions.trim().length < 3 || busy}
+                loading={regenerateMutation.isPending}
+                loadingLabel="Refazendo currículo..."
                 onClick={() => regenerateMutation.mutate()}
               >
-                {regenerateMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                ) : (
-                  <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
-                )}
-                {regenerateMutation.isPending
-                  ? "Refazendo currículo..."
-                  : `Refazer Currículo (gerar v${resumes[0].version + 1})`}
+                <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                Refazer Currículo (gerar v{resumes[0].version + 1})
               </Button>
             </div>
           </div>
         </div>
       ) : (
-        <div className="rounded-[2px] border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
-          <p className="text-sm font-medium text-[var(--ink-primary)]">
+        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)]/40 px-6 py-12 text-center">
+          <p className="text-sm font-semibold text-[var(--ink-primary)]">
             Nenhum currículo gerado para esta vaga ainda.
           </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">

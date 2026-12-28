@@ -168,6 +168,23 @@ class KnowledgeDocOut(BaseModel):
     updated_at: datetime
 
 
+class KnowledgeRecommendationItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    doc_type: str
+    is_active: bool
+    recommended: bool
+    chars: int
+
+
+class KnowledgeRecommendationOut(BaseModel):
+    detected_profile: Literal["dev", "teaching"]
+    detected_language: Literal["pt-BR", "en"]
+    reason: str
+    recommended_doc_ids: list[uuid.UUID]
+    documents: list[KnowledgeRecommendationItem]
+
+
 # ---------- AI Structured Resume Output (ATS LaTeX) ----------
 
 class ResumeContact(BaseModel):
@@ -239,6 +256,7 @@ class ResumeGenerateRequest(BaseModel):
     model: str | None = None
     language: LanguageOption = "auto"
     user_instructions: str = ""
+    knowledge_doc_ids: list[uuid.UUID] | None = None
 
 
 class ResumeRegenerateRequest(BaseModel):
@@ -246,6 +264,7 @@ class ResumeRegenerateRequest(BaseModel):
     model: str | None = None
     language: LanguageOption = "auto"
     user_instructions: str = Field(min_length=3)
+    knowledge_doc_ids: list[uuid.UUID] | None = None
 
 
 class ResumeRecompileRequest(BaseModel):
@@ -299,6 +318,7 @@ class LetterGenerateRequest(BaseModel):
     language: LanguageOption = "auto"
     user_instructions: str = ""
     recommender_info: RecommenderInfo = Field(default_factory=RecommenderInfo)
+    knowledge_doc_ids: list[uuid.UUID] | None = None
 
 
 class LetterRegenerateRequest(BaseModel):
@@ -307,6 +327,7 @@ class LetterRegenerateRequest(BaseModel):
     language: LanguageOption = "auto"
     user_instructions: str = Field(min_length=3)
     recommender_info: RecommenderInfo | None = None
+    knowledge_doc_ids: list[uuid.UUID] | None = None
 
 
 class LetterUpdateRequest(BaseModel):

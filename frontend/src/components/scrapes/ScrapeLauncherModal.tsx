@@ -1,10 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play, Save, Trash2 } from "lucide-react";
+import { Check, Play, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { ScrapeFilters, SourceName } from "@/lib/types";
-import { Badge, Button, Input, Modal, Textarea } from "@/components/ui/primitives";
+import { useSaveFeedback } from "@/lib/useSaveFeedback";
+import {
+  Badge,
+  Button,
+  Input,
+  Modal,
+  OperationProgressBar,
+  Skeleton,
+  Textarea,
+  cn,
+} from "@/components/ui/primitives";
 
 const ALL_SOURCES: SourceName[] = ["LinkedIn", "Vagas.com.br", "Catho", "Indeed", "Glassdoor"];
 const ALL_LEVELS = ["Júnior", "Pleno", "Não especificado", "Sênior", "Estágio/Trainee"];
@@ -18,6 +28,7 @@ interface ScrapeLauncherModalProps {
 
 export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncherModalProps) {
   const qc = useQueryClient();
+  const { saved: presetSaved, triggerSaved: triggerPresetSaved } = useSaveFeedback();
   const { data: defaultFilters } = useQuery({
     queryKey: ["default-filters"],
     queryFn: api.getDefaultFilters,
@@ -87,6 +98,7 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
   const savePresetMutation = useMutation({
     mutationFn: () => api.createPreset(presetName.trim(), buildPayload(), false),
     onSuccess: () => {
+      triggerPresetSaved();
       toast.success("Preset de filtros salvo.");
       setPresetName("");
       qc.invalidateQueries({ queryKey: ["presets"] });
@@ -105,7 +117,15 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
   if (!filters) {
     return (
       <Modal open={open} onClose={onClose} title="Nova Coleta de Vagas">
-        <p className="py-8 text-center text-sm text-[var(--ink-muted)]">Carregando filtros...</p>
+        <div className="space-y-3 py-4">
+          <div className="flex gap-2">
+            <Skeleton className="h-8 w-24 rounded-xl" />
+            <Skeleton className="h-8 w-28 rounded-xl" />
+            <Skeleton className="h-8 w-20 rounded-xl" />
+          </div>
+          <Skeleton className="h-10 w-full rounded-xl" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+        </div>
       </Modal>
     );
   }
@@ -122,17 +142,26 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
       maxWidth="max-w-3xl"
     >
       <div className="space-y-5">
+        <OperationProgressBar
+          active={startMutation.isPending || savePresetMutation.isPending}
+          label={
+            savePresetMutation.isPending
+              ? "Salvando preset de filtros..."
+              : "Iniciando coleta nos portais selecionados..."
+          }
+        />
+
         {/* Saved presets */}
         {presets.length > 0 && (
           <div>
             <div className="mb-2 text-xs font-medium text-[var(--ink-secondary)]">
               Presets salvos
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {presets.map((p) => (
                 <div
                   key={p.id}
-                  className="inline-flex items-center rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs"
+                  className="chip-interactive inline-flex items-center overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs"
                 >
                   <button
                     type="button"
@@ -140,16 +169,18 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
                       applyFilterState(p.filters_json);
                       toast.info(`Preset "${p.name}" carregado.`);
                     }}
-                    className="px-2.5 py-1 hover:bg-[var(--bg-subtle)] cursor-pointer font-medium"
+                    className="px-3 py-1.5 hover:bg-[var(--bg-hover)] cursor-pointer font-medium text-[var(--ink-primary)]"
                   >
                     {p.name}
-                    {p.is_default && <span className="ml-1.5 text-[var(--accent-primary)]">(padrão)</span>}
+                    {p.is_default && (
+                      <span className="ml-1.5 text-[var(--accent-primary)]">(padrão)</span>
+                    )}
                   </button>
                   {!p.is_default && (
                     <button
                       type="button"
                       onClick={() => deletePresetMutation.mutate(p.id)}
-                      className="border-l border-[var(--border-hairline)] px-1.5 py-1 text-[var(--ink-muted)] hover:text-[var(--signal-danger)] cursor-pointer"
+                      className="border-l border-[var(--border-hairline)] px-2 py-1.5 text-[var(--ink-muted)] hover:bg-[var(--signal-danger-soft)] hover:text-[var(--signal-danger)] cursor-pointer"
                       aria-label={`Remover preset ${p.name}`}
                     >
                       <Trash2 className="h-3 w-3" />
@@ -176,12 +207,14 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
                   onClick={() =>
                     setFilters({ ...filters, sources: toggleItem(filters.sources, src) })
                   }
-                  className={`btn-tactile rounded-[2px] border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                  className={cn(
+                    "chip-interactive inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium cursor-pointer",
                     checked
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-soft-ink)]"
-                      : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
-                  }`}
+                      ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-soft-ink)] font-semibold"
+                      : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  )}
                 >
+                  {checked && <Check className="h-3 w-3" strokeWidth={2.5} />}
                   {src}
                 </button>
               );
@@ -192,7 +225,7 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
         {/* Keywords + Location + Pages */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
           <div className="sm:col-span-6">
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Palavras-chave (separadas por vírgula)
             </label>
             <Input
@@ -202,7 +235,7 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
             />
           </div>
           <div className="sm:col-span-4">
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Cidade / Região
             </label>
             <Input
@@ -212,7 +245,7 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Páginas
             </label>
             <Input
@@ -221,7 +254,10 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
               max={5}
               value={filters.max_pages}
               onChange={(e) =>
-                setFilters({ ...filters, max_pages: Math.max(1, Math.min(5, Number(e.target.value) || 1)) })
+                setFilters({
+                  ...filters,
+                  max_pages: Math.max(1, Math.min(5, Number(e.target.value) || 1)),
+                })
               }
               className="font-mono-data"
             />
@@ -247,11 +283,12 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
                         accepted_levels: toggleItem(filters.accepted_levels, lvl),
                       })
                     }
-                    className={`btn-tactile rounded-[2px] border px-2.5 py-1 text-xs cursor-pointer ${
+                    className={cn(
+                      "chip-interactive rounded-lg border px-3 py-1.5 text-xs cursor-pointer",
                       active
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-soft-ink)] font-medium"
-                        : "border-[var(--border-hairline)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
-                    }`}
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-soft-ink)] font-semibold"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                    )}
                   >
                     {lvl}
                   </button>
@@ -277,11 +314,12 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
                         accepted_modalities: toggleItem(filters.accepted_modalities, mod),
                       })
                     }
-                    className={`btn-tactile rounded-[2px] border px-2.5 py-1 text-xs cursor-pointer ${
+                    className={cn(
+                      "chip-interactive rounded-lg border px-3 py-1.5 text-xs cursor-pointer",
                       active
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-soft-ink)] font-medium"
-                        : "border-[var(--border-hairline)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
-                    }`}
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-soft-ink)] font-semibold"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                    )}
                   >
                     {mod}
                   </button>
@@ -292,7 +330,7 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
         </div>
 
         {/* Checkboxes */}
-        <div className="flex flex-wrap gap-5 border-y border-[var(--border-hairline)] py-3 text-xs text-[var(--ink-primary)]">
+        <div className="flex flex-wrap gap-5 border-y border-[var(--border-hairline)] py-3.5 text-xs text-[var(--ink-primary)]">
           <label className="inline-flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
@@ -335,13 +373,15 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
             onClick={() => setShowAdvanced((v) => !v)}
             className="text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
           >
-            {showAdvanced ? "Ocultar termos avançados de filtro" : "Editar termos relevantes, excluídos e cidade"}
+            {showAdvanced
+              ? "Ocultar termos avançados de filtro"
+              : "Editar termos relevantes, excluídos e cidade"}
           </button>
 
           {showAdvanced && (
-            <div className="mt-3 space-y-3 rounded-[2px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+            <div className="mt-3 space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+                <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
                   Termos aceitos para cidade (presencial/híbrida)
                 </label>
                 <Input
@@ -350,7 +390,7 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+                <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
                   Termos relevantes no título
                 </label>
                 <Textarea
@@ -360,7 +400,7 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+                <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
                   Termos excluídos no título
                 </label>
                 <Textarea
@@ -380,12 +420,16 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
               placeholder="Salvar como preset..."
-              className="h-8 w-48 text-xs"
+              className="h-8 w-48 rounded-lg text-xs"
             />
             <Button
               size="sm"
               variant="secondary"
-              disabled={!presetName.trim() || savePresetMutation.isPending}
+              disabled={!presetName.trim()}
+              loading={savePresetMutation.isPending}
+              loadingLabel="Salvando..."
+              saved={presetSaved}
+              savedLabel="Salvo!"
               onClick={() => savePresetMutation.mutate()}
             >
               <Save className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -402,11 +446,13 @@ export function ScrapeLauncherModal({ open, onClose, onStarted }: ScrapeLauncher
             </Button>
             <Button
               variant="primary"
-              disabled={filters.sources.length === 0 || startMutation.isPending}
+              disabled={filters.sources.length === 0}
+              loading={startMutation.isPending}
+              loadingLabel="Iniciando..."
               onClick={() => startMutation.mutate()}
             >
-              <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {startMutation.isPending ? "Iniciando..." : "Iniciar Coleta"}
+              <Play className="h-3.5 w-3.5" strokeWidth={1.85} />
+              Iniciar Coleta
             </Button>
           </div>
         </div>

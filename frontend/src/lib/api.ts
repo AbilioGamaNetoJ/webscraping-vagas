@@ -8,6 +8,7 @@ import type {
   JobStatus,
   KnowledgeContextPreview,
   KnowledgeDocument,
+  KnowledgeRecommendation,
   LanguageOption,
   LetterType,
   RecommenderInfo,
@@ -131,6 +132,11 @@ export const api = {
   previewContext() {
     return request<KnowledgeContextPreview>("/api/knowledge/context-preview");
   },
+  recommendKnowledgeForJob(jobId: string, language: LanguageOption = "auto") {
+    return request<KnowledgeRecommendation>(
+      `/api/knowledge/recommend/${jobId}?language=${encodeURIComponent(language)}`
+    );
+  },
   createKnowledgeDoc(payload: { title: string; doc_type: string; content_text: string; is_active: boolean }) {
     return request<KnowledgeDocument>("/api/knowledge", {
       method: "POST",
@@ -169,7 +175,13 @@ export const api = {
   },
   generateResume(
     jobId: string,
-    payload: { provider?: string; model?: string; language: LanguageOption; user_instructions: string }
+    payload: {
+      provider?: string;
+      model?: string;
+      language: LanguageOption;
+      user_instructions: string;
+      knowledge_doc_ids?: string[];
+    }
   ) {
     return request<GeneratedResume>(`/api/jobs/${jobId}/resumes/generate`, {
       method: "POST",
@@ -180,7 +192,13 @@ export const api = {
   regenerateResume(
     jobId: string,
     resumeId: string,
-    payload: { provider?: string; model?: string; language: LanguageOption; user_instructions: string }
+    payload: {
+      provider?: string;
+      model?: string;
+      language: LanguageOption;
+      user_instructions: string;
+      knowledge_doc_ids?: string[];
+    }
   ) {
     return request<GeneratedResume>(`/api/jobs/${jobId}/resumes/${resumeId}/regenerate`, {
       method: "POST",
@@ -209,6 +227,7 @@ export const api = {
       language: LanguageOption;
       user_instructions: string;
       recommender_info: RecommenderInfo;
+      knowledge_doc_ids?: string[];
     }
   ) {
     return request<GeneratedLetter>(`/api/jobs/${jobId}/letters/generate`, {
@@ -226,6 +245,7 @@ export const api = {
       language: LanguageOption;
       user_instructions: string;
       recommender_info?: RecommenderInfo;
+      knowledge_doc_ids?: string[];
     }
   ) {
     return request<GeneratedLetter>(`/api/jobs/${jobId}/letters/${letterId}/regenerate`, {

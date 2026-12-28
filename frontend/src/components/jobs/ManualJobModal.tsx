@@ -1,8 +1,16 @@
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Save } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { Button, Input, Modal, Select, Textarea } from "@/components/ui/primitives";
+import {
+  Button,
+  Input,
+  Modal,
+  OperationProgressBar,
+  Select,
+  Textarea,
+} from "@/components/ui/primitives";
 
 interface ManualJobModalProps {
   open: boolean;
@@ -53,16 +61,21 @@ export function ManualJobModal({ open, onClose, onCreated }: ManualJobModalProps
       description="Cadastre uma vaga encontrada fora dos scrapers para gerar currículo ATS em LaTeX e carta personalizados."
     >
       <form
-        className="space-y-3.5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!title.trim()) return;
           createMutation.mutate();
         }}
       >
+        <OperationProgressBar
+          active={createMutation.isPending}
+          label="Salvando vaga no banco local..."
+        />
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Título da vaga *
             </label>
             <Input
@@ -73,7 +86,7 @@ export function ManualJobModal({ open, onClose, onCreated }: ManualJobModalProps
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Empresa
             </label>
             <Input
@@ -86,13 +99,13 @@ export function ManualJobModal({ open, onClose, onCreated }: ManualJobModalProps
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Localização
             </label>
             <Input value={location} onChange={(e) => setLocation(e.target.value)} />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Modalidade
             </label>
             <Select
@@ -106,7 +119,7 @@ export function ManualJobModal({ open, onClose, onCreated }: ManualJobModalProps
             </Select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               Nível
             </label>
             <Select value={level} onChange={(e) => setLevel(e.target.value)} className="w-full">
@@ -119,7 +132,7 @@ export function ManualJobModal({ open, onClose, onCreated }: ManualJobModalProps
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+          <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
             Link da vaga (opcional)
           </label>
           <Input
@@ -131,7 +144,7 @@ export function ManualJobModal({ open, onClose, onCreated }: ManualJobModalProps
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+          <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
             Descrição completa da vaga
           </label>
           <Textarea
@@ -142,12 +155,19 @@ export function ManualJobModal({ open, onClose, onCreated }: ManualJobModalProps
           />
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[var(--border-hairline)] pt-3">
+        <div className="flex justify-end gap-2 border-t border-[var(--border-hairline)] pt-4">
           <Button variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button variant="primary" type="submit" disabled={!title.trim() || createMutation.isPending}>
-            {createMutation.isPending ? "Salvando..." : "Salvar Vaga"}
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={!title.trim()}
+            loading={createMutation.isPending}
+            loadingLabel="Salvando..."
+          >
+            <Save className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Salvar Vaga
           </Button>
         </div>
       </form>

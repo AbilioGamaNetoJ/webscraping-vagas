@@ -8,9 +8,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import KnowledgeDocument
-from app.schemas import KnowledgeDocCreate, KnowledgeDocOut, KnowledgeDocUpdate
-from app.services.knowledge_service import build_ai_context, save_uploaded_document, seed_initial_data
+from app.models import Job, KnowledgeDocument
+from app.schemas import (
+    KnowledgeDocCreate,
+    KnowledgeDocOut,
+    KnowledgeDocUpdate,
+    KnowledgeRecommendationOut,
+    LanguageOption,
+)
+from app.services.knowledge_service import (
+    build_ai_context,
+    recommend_knowledge_for_job,
+    save_uploaded_document,
+    seed_initial_data,
+)
 
 router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
@@ -32,6 +43,18 @@ def list_knowledge_docs(db: Session = Depends(get_db)):
 @router.get("/context-preview")
 def preview_ai_context(db: Session = Depends(get_db)):
     return build_ai_context(db)
+
+
+@router.get("/recommend/{job_id}", response_model=KnowledgeRecommendationOut)
+def recommend_for_job(
+    job_id: uuid.UUID,
+    language: LanguageOption = "auto",
+    db: Session = Depends(get_db),
+):
+    job = db.get(Job, job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Vaga não encontrada.")
+    return recommend_knowledge_for_job(db, job, language=language)
 
 
 @router.post("/reseed")

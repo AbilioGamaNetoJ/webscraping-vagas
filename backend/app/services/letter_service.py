@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import GeneratedLetter, Job
 from app.schemas import LetterStructuredOutput, RecommenderInfo
 from app.services.ai_providers.router import resolve_provider
-from app.services.knowledge_service import build_ai_context
+from app.services.knowledge_service import build_ai_context_for_job
 from app.services.latex_service import compile_tex_to_pdf, render_letter_latex
 
 
@@ -57,8 +57,14 @@ async def generate_letter_for_job(
     user_instructions: str = "",
     recommender_info: RecommenderInfo | None = None,
     parent_letter: GeneratedLetter | None = None,
+    knowledge_doc_ids: list[uuid.UUID] | None = None,
 ) -> GeneratedLetter:
-    ai_context = build_ai_context(db)
+    ai_context = build_ai_context_for_job(
+        db,
+        job=job,
+        language=language,
+        doc_ids=knowledge_doc_ids,
+    )
     provider, resolved_model = resolve_provider(db, provider_id, model)
     rec = recommender_info or RecommenderInfo()
 

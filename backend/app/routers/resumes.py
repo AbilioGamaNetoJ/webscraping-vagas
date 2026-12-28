@@ -46,6 +46,7 @@ async def generate_resume(job_id: uuid.UUID, payload: ResumeGenerateRequest, db:
             model=payload.model,
             language=payload.language,
             user_instructions=payload.user_instructions,
+            knowledge_doc_ids=payload.knowledge_doc_ids,
         )
     except AIProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -77,6 +78,7 @@ async def regenerate_resume(
             language=payload.language,
             user_instructions=payload.user_instructions,
             parent_resume=parent,
+            knowledge_doc_ids=payload.knowledge_doc_ids,
         )
     except AIProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -106,7 +108,7 @@ def get_resume_pdf(resume_id: uuid.UUID, download: bool = False, db: Session = D
     resume = db.get(GeneratedResume, resume_id)
     if not resume or not resume.pdf_path or not os.path.exists(resume.pdf_path):
         raise HTTPException(status_code=404, detail="PDF do currículo não encontrado.")
-    filename = f"curriculo_ats_v{resume.version}.pdf"
+    filename = "abiliogama_curriculo.pdf"
     disposition = "attachment" if download else "inline"
     return FileResponse(
         path=resume.pdf_path,
@@ -120,7 +122,7 @@ def get_resume_tex(resume_id: uuid.UUID, db: Session = Depends(get_db)):
     resume = db.get(GeneratedResume, resume_id)
     if not resume:
         raise HTTPException(status_code=404, detail="Currículo não encontrado.")
-    filename = f"curriculo_ats_v{resume.version}.tex"
+    filename = "abiliogama_curriculo.tex"
     return PlainTextResponse(
         content=resume.latex_source,
         media_type="application/x-tex; charset=utf-8",

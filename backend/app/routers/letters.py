@@ -48,6 +48,7 @@ async def generate_letter(job_id: uuid.UUID, payload: LetterGenerateRequest, db:
             language=payload.language,
             user_instructions=payload.user_instructions,
             recommender_info=payload.recommender_info,
+            knowledge_doc_ids=payload.knowledge_doc_ids,
         )
     except AIProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -82,6 +83,7 @@ async def regenerate_letter(
             user_instructions=payload.user_instructions,
             recommender_info=rec_info,
             parent_letter=parent,
+            knowledge_doc_ids=payload.knowledge_doc_ids,
         )
     except AIProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -107,8 +109,11 @@ def get_letter_pdf(letter_id: uuid.UUID, download: bool = True, db: Session = De
     letter = db.get(GeneratedLetter, letter_id)
     if not letter or not letter.pdf_path or not os.path.exists(letter.pdf_path):
         raise HTTPException(status_code=404, detail="PDF da carta não encontrado.")
-    prefix = "carta_recomendacao" if letter.letter_type == "recommendation_letter" else "carta_apresentacao"
-    filename = f"{prefix}_v{letter.version}.pdf"
+    filename = (
+        "abiliogama_carta_recomendacao.pdf"
+        if letter.letter_type == "recommendation_letter"
+        else "abiliogama_carta_apresentacao.pdf"
+    )
     disposition = "attachment" if download else "inline"
     return FileResponse(
         path=letter.pdf_path,

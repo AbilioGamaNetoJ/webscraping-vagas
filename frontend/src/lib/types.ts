@@ -98,6 +98,23 @@ export interface KnowledgeContextPreview {
   total_chars: number;
 }
 
+export interface KnowledgeRecommendationItem {
+  id: string;
+  title: string;
+  doc_type: string;
+  is_active: boolean;
+  recommended: boolean;
+  chars: number;
+}
+
+export interface KnowledgeRecommendation {
+  detected_profile: "dev" | "teaching";
+  detected_language: "pt-BR" | "en";
+  reason: string;
+  recommended_doc_ids: string[];
+  documents: KnowledgeRecommendationItem[];
+}
+
 export interface ResumeAINotes {
   matched_keywords?: string[];
   missing_requirements?: string[];
